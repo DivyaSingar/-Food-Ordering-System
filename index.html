@@ -1,0 +1,37 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Food Ordering System</title>
+<script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<link rel="stylesheet" href="style.css"></head><body><div id="root"></div>
+<script type="text/babel">
+const {useState,useEffect}=React;
+const api=(url,method='GET',body,token)=>fetch(url,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body?JSON.stringify(body):undefined}).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');return d;});
+
+function App(){
+  const [tab,setTab]=useState('menu');const [menu,setMenu]=useState([]);const [qty,setQty]=useState({});
+  const [name,setName]=useState('');const [orders,setOrders]=useState([]);const [msg,setMsg]=useState('');
+  useEffect(()=>{api('/api/menu').then(setMenu)},[]);
+  const chosen=menu.filter(m=>qty[m._id]>0);
+  const bill=chosen.reduce((s,m)=>s+m.price*qty[m._id],0);
+  const place=async()=>{try{
+    const o=await api('/api/orders','POST',{customer:name,items:chosen.map(m=>({id:m._id,qty:qty[m._id]}))});
+    setMsg('Order placed! Total ₹'+o.total);setQty({});
+  }catch(e){setMsg(e.message)}};
+  const history=()=>{setTab('history');api('/api/orders').then(setOrders);};
+  return (<div className="box"><h1>Food Ordering</h1>
+    <div className="tabs"><button onClick={()=>setTab('menu')}>Menu</button><button onClick={history}>Order History</button></div>
+    {tab==='menu'?<div>
+      <table><thead><tr><th>Item</th><th>Price</th><th>Qty</th></tr></thead>
+      <tbody>{menu.map(m=><tr key={m._id}><td>{m.name}</td><td>₹{m.price}</td>
+        <td><input type="number" min="0" style={{width:60}} value={qty[m._id]||''} onChange={e=>setQty({...qty,[m._id]:Number(e.target.value)})}/></td></tr>)}</tbody></table>
+      <h3>Bill: ₹{bill}</h3>
+      <input placeholder="Your name" value={name} onChange={e=>setName(e.target.value)}/>
+      <button onClick={place}>Place Order</button> <b>{msg}</b>
+    </div>:
+    <div>{orders.map(o=><div className="card" key={o._id}><b>{o.customer}</b> — {new Date(o.date).toLocaleString()}
+      <div>{o.items.map(i=>`${i.name} x${i.qty}`).join(', ')}</div><b>Total: ₹{o.total}</b></div>)}</div>}
+  </div>);
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script></body></html>
